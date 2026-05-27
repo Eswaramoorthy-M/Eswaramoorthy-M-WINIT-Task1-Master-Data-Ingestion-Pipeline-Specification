@@ -1,0 +1,141 @@
+﻿@page "/"
+@using ApiRequestHandler.IMemory
+@using ApiRequestHandler.Models
+@inject InMemoryStore _store
+<div class="dashboard-container">
+    <h1>API Monitoring & Reporting Dashboard</h1>
+
+    <!-- High-Level Summary -->
+    <section class="summary-section">
+        <div class="card">
+            <h2>Total Requests (Combined)</h2>
+            <p>@TotalRequests</p>
+        </div>
+        <div class="card">
+            <h2>Customer Domain</h2>
+            <p>Total: @CustomerRequests</p>
+            <p>API Success Rate: @CustomerApiSuccessRate%</p>
+            <p>Processing Success Rate: @CustomerProcessingSuccessRate%</p>
+        </div>
+        <div class="card">
+            <h2>Item Domain</h2>
+            <p>Total: @ItemRequests</p>
+            <p>API Success Rate: @ItemApiSuccessRate%</p>
+            <p>Processing Success Rate: @ItemProcessingSuccessRate%</p>
+        </div>
+    </section>
+
+    <!-- Ingestion Status Matrix -->
+    <section class="matrix-section">
+        <h2>Ingestion Status Matrix</h2>
+        <div class="matrix">
+            <div class="matrix-item success">202 Accepted: @AcceptedCount</div>
+            <div class="matrix-item failure">400 Bad Request: @BadRequestCount</div>
+        </div>
+    </section>
+
+    <!-- Processing Status Matrix -->
+    <section class="matrix-section">
+        <h2>Processing Status Matrix</h2>
+        <div class="matrix">
+            <div class="matrix-item pending">PENDING: @PendingCount</div>
+            <div class="matrix-item processed">PROCESSED: @ProcessedCount</div>
+            <div class="matrix-item error">ERROR: @ErrorCount</div>
+        </div>
+    </section>
+
+    <!-- Detailed Request View -->
+    <section class="table-section">
+        <h2>Detailed Request Logs</h2>
+        <select @bind="SelectedDomain">
+            <option value="Customer">Customer Logs</option>
+            <option value="Item">Item Logs</option>
+        </select>
+
+        <table class="log-table">
+            <thead>
+                <tr>
+                    <th>Reference ID</th>
+                    <th>Domain</th>
+                    <th>Received Time</th>
+                    <th>API Status</th>
+                    <th>Validation Failures</th>
+                    <th>Processing Status</th>
+                    <th>Raw Request</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var log in FilteredLogs)
+                {
+                    <tr>
+                        <td>@log.ReferenceId</td>
+                        <td>@log.Domain</td>
+                        <td>@log.ReceivedTime</td>
+                        <td>@log.ApiStatus</td>
+                        <td>@log.ValidationFailures</td>
+                        <td>@log.ProcessingStatus</td>
+                        <td><button @onclick="() => ShowRawPayload(log)">View</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+</div>
+
+@code {
+    // Example backing properties
+    int TotalRequests = 0;
+    int CustomerRequests = 0;
+    int ItemRequests = 0;
+    int CustomerApiSuccessRate = 0;
+    int ItemApiSuccessRate = 0;
+    int CustomerProcessingSuccessRate = 0;
+    int ItemProcessingSuccessRate = 0;
+    int AcceptedCount = 0;
+    int BadRequestCount = 0;
+    int PendingCount = 0;
+    int ProcessedCount = 0;
+    int ErrorCount = 0;
+
+    string SelectedDomain = "Customer";
+    protected override async Task OnInitializedAsync()
+    {
+
+        TotalRequests = _store.customerLogs?.Count() ?? 0;
+        CustomerRequests = _store.customerLogs?.Where(e => e.Domain.Contains("customer", StringComparison.OrdinalIgnoreCase))?.ToList()?.Count() ?? 0;
+        ItemRequests = _store.customerLogs?.Where(e => e.Domain.Contains("Item", StringComparison.OrdinalIgnoreCase))?.ToList()?.Count() ?? 0;
+        AcceptedCount = _store.customerLogs?.Where(e => e.ApiStatus.Contains("success", StringComparison.OrdinalIgnoreCase))?.ToList()?.Count() ?? 0;
+        BadRequestCount = _store.customerLogs?.Where(e => e.ApiStatus.Contains("failure", StringComparison.OrdinalIgnoreCase))?.ToList()?.Count() ?? 0;
+        PendingCount = _store.customerLogs?.Where(e => e.ProcessingStatus.Contains("Processing", StringComparison.OrdinalIgnoreCase))?.ToList()?.Count() ?? 0;
+        ProcessedCount = _store.customerLogs?.Where(e => e.ProcessingStatus.Contains("success", StringComparison.OrdinalIgnoreCase))?.ToList()?.Count() ?? 0;
+        FilteredLogs = _store.customerLogs ?? new List<CustomerLogDto>();
+        ErrorCount = _store.customerLogs?.Where(e => e.ProcessingStatus.Contains("error", StringComparison.OrdinalIgnoreCase))?.ToList()?.Count() ?? 0;
+        var cussuccess = _store.customerLogs?.Where(e => e.Domain.Contains("customer", StringComparison.OrdinalIgnoreCase))?.
+              Where(e => e.ApiStatus.Contains("success", StringComparison.OrdinalIgnoreCase)).ToList()?.Count() ?? 0;
+        if (CustomerRequests > 0 && cussuccess>0)
+        {
+            CustomerApiSuccessRate = (cussuccess / CustomerRequests) *100;
+        }
+      
+
+    }
+
+    List<CustomerLogDto> FilteredLogs = new List<CustomerLogDto>();
+
+
+    void ShowRawPayload(CustomerLogDto log)
+    {
+        // Expand raw JSON payload in modal or side panel
+    }
+
+    
+    public class LogEntry
+    {
+        public string ReferenceId { get; set; }
+        public string Domain { get; set; }
+        public DateTime ReceivedTime { get; set; }
+        public string ApiStatus { get; set; }
+        public string ValidationFailures { get; set; }
+        public string ProcessingStatus { get; set; }
+    }
+}
